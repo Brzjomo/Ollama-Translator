@@ -1,0 +1,175 @@
+{
+  "manifestVersion": 1,
+  "id": "top.brzjomo.ollama-translator",
+  "name": "Ollama Translator (HY-MT)",
+  "version": "0.1.0",
+  "description": "支持接入本地及远程 Ollama 服务的翻译插件，内置 HY-MT 系列默认提示词模板与多提示词管理、流式输出、自动获取模型及自定义目标语言。",
+  "author": "brzjomo",
+  "icon": "icon.png",
+  "permissions": [
+    "network"
+  ],
+  "requires": {
+    "capabilities": [
+      "service.validate",
+      "service.errors",
+      "runtime.log"
+    ]
+  },
+  "runtime": {
+    "kind": "moejs",
+    "api": "manggo.plugin.v1",
+    "main": "main.js"
+  },
+  "services": [
+    {
+      "id": "translation",
+      "providerId": "top.brzjomo.ollama-translator.translation",
+      "kind": "translation",
+      "displayName": "Ollama 翻译",
+      "entry": "translate",
+      "validate": "validate",
+      "main": "main.js",
+      "resultType": "text",
+      "icon": "icon.png",
+      "permissions": [
+        "network"
+      ],
+      "config": [
+        {
+          "key": "baseUrl",
+          "label": "服务地址 (Base URL)",
+          "control": "text",
+          "required": true,
+          "default": "http://127.0.0.1:11434",
+          "placeholder": "http://127.0.0.1:11434 或 https://your-ollama.example.com",
+          "description": "本地或远程 Ollama 服务地址，默认 http://127.0.0.1:11434。支持自动去除末尾 /api、/api/chat、/v1 等后缀。"
+        },
+        {
+          "key": "apiKey",
+          "label": "API Key（远程服务可选）",
+          "control": "password",
+          "required": false,
+          "secret": true,
+          "default": "",
+          "placeholder": "本地 Ollama 留空；远程带鉴权服务填写 Token",
+          "description": "若远程 Ollama 位于带 Bearer 鉴权的反向代理或云服务后，请填写此项。"
+        },
+        {
+          "key": "autoModel",
+          "label": "自动获取可用模型",
+          "control": "boolean",
+          "default": false,
+          "description": "开启后将自动请求 /api/tags 获取服务端可用模型（优先选择 hy-mt / hunyuan / 翻译类模型）。模型名留空或填 auto 也会自动获取。"
+        },
+        {
+          "key": "model",
+          "label": "模型名称",
+          "control": "select",
+          "editable": true,
+          "required": false,
+          "default": "hy-mt1.5:7b",
+          "placeholder": "如 hy-mt1.5:7b、qwen2.5:7b，或留空自动获取",
+          "description": "可从下拉预设选择，也可直接输入 Ollama 中任意已安装模型名。点击「测试连接」会校验模型是否存在并列出服务端可用模型。",
+          "options": [
+            { "label": "自动选择 (auto)", "value": "auto" },
+            { "label": "HY-MT 1.5 7B (hy-mt1.5:7b)", "value": "hy-mt1.5:7b" },
+            { "label": "HY-MT 1.5 1.8B (hy-mt1.5:1.8b)", "value": "hy-mt1.5:1.8b" },
+            { "label": "Qwen 2.5 7B (qwen2.5:7b)", "value": "qwen2.5:7b" },
+            { "label": "Gemma 3 4B (gemma3:4b)", "value": "gemma3:4b" },
+            { "label": "Llama 3.2 (llama3.2:latest)", "value": "llama3.2:latest" }
+          ]
+        },
+        {
+          "key": "apiMode",
+          "label": "接口模式",
+          "control": "select",
+          "default": "chat",
+          "description": "默认使用 /api/chat；若你的 HY-MT 自定义 Modelfile 使用原始提示词格式，可切换为 /api/generate。",
+          "options": [
+            { "label": "/api/chat（推荐）", "value": "chat" },
+            { "label": "/api/generate", "value": "generate" }
+          ]
+        },
+        {
+          "key": "defaultTargetLanguage",
+          "label": "默认 / 自定义目标语言",
+          "control": "text",
+          "default": "简体中文",
+          "placeholder": "简体中文 / 英语 / 日语 / 文言文 / zh-Hans",
+          "description": "当宿主未指定目标语言时使用，默认简体中文；支持语言代码或任意自定义语言名称。"
+        },
+        {
+          "key": "overrideTargetLanguage",
+          "label": "强制使用自定义目标语言",
+          "control": "boolean",
+          "default": false,
+          "description": "开启后，忽略 Manggo 界面选择的目标语言，始终翻译为上方「默认 / 自定义目标语言」。"
+        },
+        {
+          "key": "promptPreset",
+          "label": "当前提示词模板",
+          "control": "select",
+          "editable": true,
+          "default": "hy-mt",
+          "description": "切换内置模板，选择 custom 使用下方自定义编辑器，或直接输入「自定义提示词库」中保存的名称/ID。",
+          "options": [
+            { "label": "HY-MT 智能模板（默认，中/英自动适配）", "value": "hy-mt" },
+            { "label": "HY-MT 中文指令（中译外/外译中）", "value": "hy-mt-zh" },
+            { "label": "HY-MT 英文指令（非中文互译）", "value": "hy-mt-en" },
+            { "label": "通用精准翻译", "value": "general" },
+            { "label": "技术文档翻译", "value": "technical" },
+            { "label": "学术论文翻译", "value": "academic" },
+            { "label": "直译模式", "value": "literal" },
+            { "label": "自定义提示词 (custom)", "value": "custom" }
+          ]
+        },
+        {
+          "key": "customPrompts",
+          "label": "自定义提示词库（自由添加）",
+          "control": "textarea",
+          "default": "",
+          "placeholder": "支持 JSON 数组或 名称 => 模板（每行一条），例如：\n口语化 => 请将以下内容用自然的{{to_zh}}口语表达，仅输出译文：\n{{text}}",
+          "description": "可添加多条命名提示词，然后在上方「当前提示词模板」输入名称即可切换。JSON 示例：[{\"name\":\"文学\",\"system\":\"...\",\"template\":\"将以下内容译为{{to_zh}}：\\n{{text}}\"}]。占位符：{{text}}、{{from_zh}}、{{from_en}}、{{to_zh}}、{{to_en}}。"
+        },
+        {
+          "key": "customSystemPrompt",
+          "label": "自定义 System 提示词",
+          "control": "textarea",
+          "default": "",
+          "placeholder": "仅在模板选为 custom 时生效；HY-MT 系列建议留空",
+          "description": "当「当前提示词模板」选择 custom 时作为 system 消息发送。留空则不发送 system 消息。"
+        },
+        {
+          "key": "customPromptTemplate",
+          "label": "自定义 User 提示词模板",
+          "control": "textarea",
+          "default": "",
+          "placeholder": "仅在模板选为 custom 时生效，如：将以下文本翻译为{{to_zh}}，仅输出结果：\n{{text}}",
+          "description": "当「当前提示词模板」选择 custom 时使用。支持占位符 {{text}}、{{from_zh}}、{{from_en}}、{{to_zh}}、{{to_en}}。"
+        },
+        {
+          "key": "stream",
+          "label": "流式输出",
+          "control": "boolean",
+          "default": true,
+          "description": "开启后通过 Ollama NDJSON 流式接口实时输出译文片段。"
+        },
+        {
+          "key": "temperature",
+          "label": "温度 (Temperature)",
+          "control": "decimal",
+          "default": 0.2,
+          "description": "采样温度，翻译场景建议 0.0 ~ 0.3。"
+        },
+        {
+          "key": "numPredict",
+          "label": "最大输出 Token (num_predict)",
+          "control": "integer",
+          "default": 2048,
+          "description": "单次翻译最大生成 Token 数；设为 0 或负数时使用 Ollama 默认值。"
+        }
+      ]
+    }
+  ]
+}
